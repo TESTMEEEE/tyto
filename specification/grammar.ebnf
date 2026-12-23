@@ -1,0 +1,168 @@
+(*******************
+* Tyto-lang grammar *
+********************)
+
+program = statements ;
+
+statements = statement {";" statement} ;
+
+statements = ( assignment
+	| function_declaration
+	| function_call
+	| for_statement
+	| while_statement
+	| return_statement
+	| if_statement
+	| local_assignment
+	| print_statement
+	| assert_statement
+	| expression_statement ) ;
+
+function_declaration = "function" identifier "(" parameters ")" 
+	statements
+	"end" ["function"] ;
+parameters = identifier {"," identifier} ;
+assignment = identifier ":=" expression ;
+function_call = "call" identifier "(" expression {"," expression} ")" ;
+for_statement = "for" assignment "," expression ["," expression] "do"
+	statements 
+	"end" ["for"] ;
+while_statement = "while" expression "do" statements "end" ["while"] ;
+return_statement = "return" expression ;
+if_statement = "if" expression "then" statements 
+	["elseif" expression "then" statements]
+	["else" statements]
+	"end" ["if"] ;
+local_assignment = "local" assignment ;
+print_statement = ("print" | "println") expression ;
+assert_statement = "assert" expression ;
+expression_statement = expression ;
+
+
+(************
+* Expression*
+*************)
+
+expression = or ;
+or = and {"or" and};
+and = eq {"and" eq};
+eq = cmp {("!=" | "==") cmp};
+cmp = add {(">"|">="|"<"|"<=") add};
+add = mul {("+"|"-") mul};
+mul = mod {("*"|"/") mod};
+mod = unary {"%" unary};
+unary = {("~" | "-" | "+")} exponent;
+exponent = primary {"^" exponent};
+primary =
+	literal
+	| grouping
+	| function_call
+	| identifier
+	;
+
+grouping = "(" expression ")" ;
+
+(***********
+* Literals *
+************)
+
+literal = boolean
+	| integer
+	| float
+	| string
+	;
+
+identifier = alpha {alnum} ;
+
+boolean = "true" | "false" ;
+
+integer = {integer_digit} ;
+
+float = {integer_digit} "." {integer_digit} [scientific] ;
+
+scientific = ("e" | "E") {integer_digit} ;
+
+integer_digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+
+hex_digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" 
+	"A" | "a" |
+	"B" | "b" |
+	"C" | "c" |
+	"D" | "d" |
+	"E" | "e" |
+	"F" | "f" ;
+
+alnum = alpha | digit ;
+
+alpha = upper | lower | "_" ;
+
+digit = integer_digit ;
+
+string = '"' {alnum | alpha | integer_digit | escapeSequences} '"' ;
+
+escapeSequences = line_escapes | interpolation ;
+
+interpolation = "%" "(" expression ")" ;
+
+line_escapes = "\" ("n"|"r"|"\"|"t") ;
+
+uppercase_character = "A"
+	| "B"
+	| "C"
+	| "D"
+	| "E"
+	| "F"
+	| "G"
+	| "H"
+	| "I"
+	| "J"
+	| "K"
+	| "L"
+	| "M"
+	| "N"
+	| "O"
+	| "P"
+	| "Q"
+	| "R"
+	| "S"
+	| "T"
+	| "U"
+	| "V"
+	| "W"
+	| "X"
+	| "Y"
+	| "Z" ;
+
+lowercase_character = "a"
+	| "b"
+	| "c"
+	| "d"
+	| "e"
+	| "f"
+	| "g"
+	| "h"
+	| "i"
+	| "j"
+	| "k"
+	| "l"
+	| "m"
+	| "n"
+	| "o"
+	| "p"
+	| "q"
+	| "r"
+	| "s"
+	| "t"
+	| "u"
+	| "v"
+	| "w"
+	| "x"
+	| "y"
+	| "z"
+	;
+
+
+
+
+
+

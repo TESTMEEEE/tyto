@@ -1,0 +1,7 @@
+.{
+    .name = .tyto_tene,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.18.0-dev.1813+f034c7617",
+    .paths = .{""},
+    .fingerprint = 0xcf78f09fffb6bb4f,
+}
