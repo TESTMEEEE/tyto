@@ -585,7 +585,12 @@ fn parseFunctionCallExpression(self: *Parser) Error!root.Ast.NodeId {
     });
 }
 
-fn makeBinary(self: *Parser, operator: root.Ast.BinaryOperator, left: root.Ast.NodeId, right: root.Ast.NodeId) Error!root.Ast.NodeId {
+fn makeBinary(
+    self: *Parser,
+    operator: root.Ast.BinaryOperator,
+    left: root.Ast.NodeId,
+    right: root.Ast.NodeId,
+) Error!root.Ast.NodeId {
     const left_loc = self.ast.get(left).location;
     const right_loc = self.ast.get(right).location;
     return try self.ast.addNode(locFrom(left_loc, right_loc), .{
@@ -599,45 +604,30 @@ fn makeBinary(self: *Parser, operator: root.Ast.BinaryOperator, left: root.Ast.N
     });
 }
 
-fn testLoc(start: usize, end: usize) root.Location {
-    return .{
-        .start = .{ .line = 1, .column = @intCast(start) },
-        .end = .{ .line = 1, .column = @intCast(end) },
-    };
-}
+fn parseFromSource(allocator: std.mem.Allocator, source: []const u8) !struct {
+    ast: root.Ast,
+    root_id: root.Ast.NodeId,
+    tokens: []Token,
+} {
+    var lexer = root.Lexer.init(source);
+    const tokens = try lexer.lexAll(allocator);
+    errdefer allocator.free(tokens);
 
-fn makeToken(tag: Token.Tag, lexeme: []const u8, start: usize, end: usize) Token {
-    return .{
-        .tag = tag,
-        .lexeme = lexeme,
-        .line = 1,
-        .column = @intCast(start),
-        .location = testLoc(start, end),
-    };
-}
-
-fn parseFromTokens(tokens: []const Token) !struct { ast: root.Ast, root_id: root.Ast.NodeId } {
-    var ast = root.Ast.init(std.testing.allocator);
+    var ast = root.Ast.init(allocator);
     errdefer ast.deinit();
-    var parser = Parser.init(std.testing.allocator, tokens, &ast);
+
+    var parser = Parser.init(allocator, tokens, &ast);
     const root_id = try parser.parse();
-    return .{ .ast = ast, .root_id = root_id };
+    return .{ .ast = ast, .root_id = root_id, .tokens = tokens };
 }
 
 test "parse assignment and expression precedence" {
-    const tokens = [_]Token{
-        makeToken(.identifier, "x", 0, 1),
-        makeToken(.assign, ":=", 2, 4),
-        makeToken(.number, "1", 5, 6),
-        makeToken(.plus, "+", 7, 8),
-        makeToken(.number, "2", 9, 10),
-        makeToken(.star, "*", 11, 12),
-        makeToken(.number, "3", 13, 14),
-        makeToken(.eof, "", 14, 14),
-    };
-
-    var res = try parseFromTokens(&tokens);
-    defer res.ast.deinit();
+    const source = "x := 1 + 2 * 3";
+    var res = try parseFromSource(std.testing.allocator, source);
+    defer {
+        res.ast.deinit();
+        std.testing.allocator.free(res.tokens);
+    }
 
     const program = res.ast.get(res.root_id);
     try std.testing.expectEqual(
@@ -655,7 +645,10 @@ test "parse assignment and expression precedence" {
 
     const expr = res.ast.get(assign.expression);
     const add = expr.kind.expression.binary;
-    try std.testing.expectEqual(root.Ast.BinaryOperator.add, add.operator);
+    try std.testing.expectEqual(
+        root.Ast.BinaryOperator.add,
+        add.operator,
+    );
 
     const left = res.ast.get(add.left);
     try std.testing.expectEqual(
@@ -680,28 +673,22 @@ test "parse assignment and expression precedence" {
 }
 
 test "parse function declaration and return" {
-    const tokens = [_]Token{
-        makeToken(.function, "function", 0, 8),
-        makeToken(.identifier, "add", 9, 12),
-        makeToken(.lparen, "(", 12, 13),
-        makeToken(.identifier, "a", 13, 14),
-        makeToken(.comma, ",", 14, 15),
-        makeToken(.identifier, "b", 16, 17),
-        makeToken(.rparen, ")", 17, 18),
-        makeToken(.@"return", "return", 19, 25),
-        makeToken(.identifier, "a", 26, 27),
-        makeToken(.plus, "+", 28, 29),
-        makeToken(.identifier, "b", 30, 31),
-        makeToken(.end, "end", 32, 35),
-        makeToken(.function, "function", 36, 44),
-        makeToken(.eof, "", 44, 44),
-    };
-
-    var res = try parseFromTokens(&tokens);
-    defer res.ast.deinit();
+    const source =
+        \\function add(a, b)
+        \\  return a + b
+        \\end function
+    ;
+    var res = try parseFromSource(std.testing.allocator, source);
+    defer {
+        res.ast.deinit();
+        std.testing.allocator.free(res.tokens);
+    }
 
     const program = res.ast.get(res.root_id);
-    try std.testing.expectEqual(@as(usize, 1), program.kind.program.body.len);
+    try std.testing.expectEqual(
+        @as(usize, 1),
+        program.kind.program.body.len,
+    );
 
     const stmt = res.ast.get(
         program.kind.program.body[0],
@@ -720,10 +707,15 @@ test "parse function declaration and return" {
         "b",
         res.ast.get(func.parameters[1]).kind.expression.identifier.name,
     );
-    try std.testing.expectEqual(@as(usize, 1), func.body.len);
+    try std.testing.expectEqual(
+        @as(usize, 1),
+        func.body.len,
+    );
 
     const ret_stmt = res.ast.get(func.body[0]);
-    const ret_expr = res.ast.get(ret_stmt.kind.statement.return_statement.expression);
+    const ret_expr = res.ast.get(
+        ret_stmt.kind.statement.return_statement.expression,
+    );
     try std.testing.expectEqual(
         root.Ast.BinaryOperator.add,
         ret_expr.kind.expression.binary.operator,
@@ -731,33 +723,20 @@ test "parse function declaration and return" {
 }
 
 test "parse if/elseif/else statement" {
-    // if x > 0 then print x elseif x == 0 then println 0 else print -1 end if
-    const tokens = [_]Token{
-        makeToken(.@"if", "if", 0, 2),
-        makeToken(.identifier, "x", 3, 4),
-        makeToken(.gt, ">", 5, 6),
-        makeToken(.number, "0", 7, 8),
-        makeToken(.then, "then", 9, 13),
-        makeToken(.print, "print", 14, 19),
-        makeToken(.identifier, "x", 20, 21),
-        makeToken(.elseif, "elseif", 22, 28),
-        makeToken(.identifier, "x", 29, 30),
-        makeToken(.eqeq, "==", 31, 33),
-        makeToken(.number, "0", 34, 35),
-        makeToken(.then, "then", 36, 40),
-        makeToken(.println, "println", 41, 48),
-        makeToken(.number, "0", 49, 50),
-        makeToken(.@"else", "else", 51, 55),
-        makeToken(.print, "print", 56, 61),
-        makeToken(.minus, "-", 62, 63),
-        makeToken(.number, "1", 63, 64),
-        makeToken(.end, "end", 65, 68),
-        makeToken(.@"if", "if", 69, 71),
-        makeToken(.eof, "", 71, 71),
-    };
-
-    var res = try parseFromTokens(&tokens);
-    defer res.ast.deinit();
+    const source =
+        \\if x > 0 then
+        \\  print x
+        \\elseif x == 0 then
+        \\  println 0
+        \\else
+        \\  print -1
+        \\end if
+    ;
+    var res = try parseFromSource(std.testing.allocator, source);
+    defer {
+        res.ast.deinit();
+        std.testing.allocator.free(res.tokens);
+    }
 
     const program = res.ast.get(res.root_id);
     const stmt = res.ast.get(program.kind.program.body[0]);
@@ -778,131 +757,147 @@ test "parse if/elseif/else statement" {
 }
 
 test "parse for, while, call, assert, local" {
-    // for i := 0, i < 10, i + 1 do print i end for
-    // while true do local x := 1; call foo(x); assert x == 1 end while
-    const tokens = [_]Token{
-        makeToken(.@"for", "for", 0, 3),
-        makeToken(.identifier, "i", 4, 5),
-        makeToken(.assign, ":=", 6, 8),
-        makeToken(.number, "0", 9, 10),
-        makeToken(.comma, ",", 10, 11),
-        makeToken(.identifier, "i", 12, 13),
-        makeToken(.lt, "<", 14, 15),
-        makeToken(.number, "10", 16, 18),
-        makeToken(.comma, ",", 18, 19),
-        makeToken(.identifier, "i", 20, 21),
-        makeToken(.plus, "+", 22, 23),
-        makeToken(.number, "1", 24, 25),
-        makeToken(.do, "do", 26, 28),
-        makeToken(.print, "print", 29, 34),
-        makeToken(.identifier, "i", 35, 36),
-        makeToken(.end, "end", 37, 40),
-        makeToken(.@"for", "for", 41, 44),
-
-        makeToken(.@"while", "while", 45, 50),
-        makeToken(.true, "true", 51, 55),
-        makeToken(.do, "do", 56, 58),
-        makeToken(.local, "local", 59, 64),
-        makeToken(.identifier, "x", 65, 66),
-        makeToken(.assign, ":=", 67, 69),
-        makeToken(.number, "1", 70, 71),
-        makeToken(.semicolon, ";", 71, 72),
-        makeToken(.call, "call", 73, 77),
-        makeToken(.identifier, "foo", 78, 81),
-        makeToken(.lparen, "(", 81, 82),
-        makeToken(.identifier, "x", 82, 83),
-        makeToken(.rparen, ")", 83, 84),
-        makeToken(.semicolon, ";", 84, 85),
-        makeToken(.assert, "assert", 86, 92),
-        makeToken(.identifier, "x", 93, 94),
-        makeToken(.eqeq, "==", 95, 97),
-        makeToken(.number, "1", 98, 99),
-        makeToken(.end, "end", 100, 103),
-        makeToken(.@"while", "while", 104, 109),
-        makeToken(.eof, "", 109, 109),
-    };
-
-    var res = try parseFromTokens(&tokens);
-    defer res.ast.deinit();
+    const source =
+        \\for i := 0, i < 10, i + 1 do
+        \\  print i
+        \\end for
+        \\while true do
+        \\  local x := 1;
+        \\  call foo(x);
+        \\  assert x == 1
+        \\end while
+    ;
+    var res = try parseFromSource(std.testing.allocator, source);
+    defer {
+        res.ast.deinit();
+        std.testing.allocator.free(res.tokens);
+    }
 
     const program = res.ast.get(res.root_id);
     try std.testing.expectEqual(@as(usize, 2), program.kind.program.body.len);
 
     const for_stmt = res.ast.get(program.kind.program.body[0]).kind.statement.for_statement;
     try std.testing.expect(for_stmt.increment != null);
-    try std.testing.expectEqual(@as(usize, 1), for_stmt.body.len);
-    const for_assign = res.ast.get(for_stmt.assignment).kind.statement.assign;
-    try std.testing.expectEqualStrings("i", res.ast.get(for_assign.identifier).kind.expression.identifier.name);
+    try std.testing.expectEqual(
+        @as(usize, 1),
+        for_stmt.body.len,
+    );
+    const for_assign = res.ast.get(
+        for_stmt.assignment,
+    ).kind.statement.assign;
+    try std.testing.expectEqualStrings(
+        "i",
+        res.ast.get(for_assign.identifier).kind.expression.identifier.name,
+    );
 
-    const while_stmt = res.ast.get(program.kind.program.body[1]).kind.statement.while_statement;
-    try std.testing.expectEqual(@as(usize, 3), while_stmt.body.len);
-    try std.testing.expect(res.ast.get(while_stmt.body[0]).kind.statement == .local_assign);
-    try std.testing.expect(res.ast.get(while_stmt.body[1]).kind.statement == .function_call);
-    try std.testing.expect(res.ast.get(while_stmt.body[2]).kind.statement == .assert_statement);
+    const while_stmt = res.ast.get(
+        program.kind.program.body[1],
+    ).kind.statement.while_statement;
 
-    const call_stmt = res.ast.get(while_stmt.body[1]).kind.statement.function_call;
-    try std.testing.expectEqualStrings("foo", res.ast.get(call_stmt.name).kind.expression.identifier.name);
+    try std.testing.expectEqual(
+        @as(usize, 3),
+        while_stmt.body.len,
+    );
+
+    try std.testing.expect(res.ast.get(
+        while_stmt.body[0],
+    ).kind.statement == .local_assign);
+
+    try std.testing.expect(res.ast.get(
+        while_stmt.body[1],
+    ).kind.statement == .function_call);
+
+    try std.testing.expect(res.ast.get(
+        while_stmt.body[2],
+    ).kind.statement == .assert_statement);
+
+    const call_stmt = res.ast.get(
+        while_stmt.body[1],
+    ).kind.statement.function_call;
+
+    try std.testing.expectEqualStrings(
+        "foo",
+        res.ast.get(call_stmt.name).kind.expression.identifier.name,
+    );
+
     try std.testing.expectEqual(@as(usize, 1), call_stmt.arguments.len);
 }
 
 test "parse unary, power, grouping, and call expression" {
-    // x := -(1 + 2) ^ 3 ^ 2
-    // y := call foo(1, 2 + 3)
-    const tokens = [_]Token{
-        makeToken(.identifier, "x", 0, 1),
-        makeToken(.assign, ":=", 2, 4),
-        makeToken(.minus, "-", 5, 6),
-        makeToken(.lparen, "(", 6, 7),
-        makeToken(.number, "1", 7, 8),
-        makeToken(.plus, "+", 9, 10),
-        makeToken(.number, "2", 11, 12),
-        makeToken(.rparen, ")", 12, 13),
-        makeToken(.caret, "^", 14, 15),
-        makeToken(.number, "3", 16, 17),
-        makeToken(.caret, "^", 18, 19),
-        makeToken(.number, "2", 20, 21),
-
-        makeToken(.identifier, "y", 22, 23),
-        makeToken(.assign, ":=", 24, 26),
-        makeToken(.call, "call", 27, 31),
-        makeToken(.identifier, "foo", 32, 35),
-        makeToken(.lparen, "(", 35, 36),
-        makeToken(.number, "1", 36, 37),
-        makeToken(.comma, ",", 37, 38),
-        makeToken(.number, "2", 39, 40),
-        makeToken(.plus, "+", 41, 42),
-        makeToken(.number, "3", 43, 44),
-        makeToken(.rparen, ")", 44, 45),
-        makeToken(.eof, "", 45, 45),
-    };
-
-    var res = try parseFromTokens(&tokens);
-    defer res.ast.deinit();
+    const source =
+        \\x := -(1 + 2) ^ 3 ^ 2
+        \\y := call foo(1, 2 + 3)
+    ;
+    var res = try parseFromSource(std.testing.allocator, source);
+    defer {
+        res.ast.deinit();
+        std.testing.allocator.free(res.tokens);
+    }
 
     const program = res.ast.get(res.root_id);
-    try std.testing.expectEqual(@as(usize, 2), program.kind.program.body.len);
+    try std.testing.expectEqual(
+        @as(usize, 2),
+        program.kind.program.body.len,
+    );
 
-    const x_assign = res.ast.get(program.kind.program.body[0]).kind.statement.assign;
-    const x_expr = res.ast.get(x_assign.expression).kind.expression;
-    // unary minus applies to the whole exponent expression: -( (1+2) ^ (3^2) )
+    const x_assign = res.ast.get(
+        program.kind.program.body[0],
+    ).kind.statement.assign;
+    const x_expr = res.ast.get(
+        x_assign.expression,
+    ).kind.expression;
     try std.testing.expect(x_expr == .unary);
-    try std.testing.expectEqual(root.Ast.UnaryOperator.negative, x_expr.unary.operator);
+    try std.testing.expectEqual(
+        root.Ast.UnaryOperator.negative,
+        x_expr.unary.operator,
+    );
     const pow = res.ast.get(x_expr.unary.operand).kind.expression.binary;
-    try std.testing.expectEqual(root.Ast.BinaryOperator.power, pow.operator);
-    // right-associative: 3 ^ 2 on right
+    try std.testing.expectEqual(
+        root.Ast.BinaryOperator.power,
+        pow.operator,
+    );
     const right_pow = res.ast.get(pow.right).kind.expression.binary;
-    try std.testing.expectEqual(root.Ast.BinaryOperator.power, right_pow.operator);
-    try std.testing.expectEqual(@as(f64, 3), res.ast.get(right_pow.left).kind.expression.number.value);
-    try std.testing.expectEqual(@as(f64, 2), res.ast.get(right_pow.right).kind.expression.number.value);
-    // left side is grouping of (1+2)
+    try std.testing.expectEqual(
+        root.Ast.BinaryOperator.power,
+        right_pow.operator,
+    );
+    try std.testing.expectEqual(
+        @as(f64, 3),
+        res.ast.get(right_pow.left).kind.expression.number.value,
+    );
+    try std.testing.expectEqual(
+        @as(f64, 2),
+        res.ast.get(right_pow.right).kind.expression.number.value,
+    );
     const grouped = res.ast.get(pow.left).kind.expression.grouping;
     const inner = res.ast.get(grouped.expression).kind.expression.binary;
     try std.testing.expectEqual(root.Ast.BinaryOperator.add, inner.operator);
 
     const y_assign = res.ast.get(program.kind.program.body[1]).kind.statement.assign;
     const call_expr = res.ast.get(y_assign.expression).kind.expression.function_call;
-    try std.testing.expectEqualStrings("foo", res.ast.get(call_expr.name).kind.expression.identifier.name);
+    try std.testing.expectEqualStrings(
+        "foo",
+        res.ast.get(call_expr.name).kind.expression.identifier.name,
+    );
     try std.testing.expectEqual(@as(usize, 2), call_expr.arguments.len);
     const arg2 = res.ast.get(call_expr.arguments[1]).kind.expression.binary;
     try std.testing.expectEqual(root.Ast.BinaryOperator.add, arg2.operator);
+}
+
+test "lexer tokenizes strings, comments, and operators" {
+    var lexer = root.Lexer.init("x := \"hi\\n\" // comment\n y := 3.14e2 != 1");
+    const tokens = try lexer.lexAll(std.testing.allocator);
+    defer std.testing.allocator.free(tokens);
+
+    try std.testing.expectEqual(Token.Tag.identifier, tokens[0].tag);
+    try std.testing.expectEqual(Token.Tag.assign, tokens[1].tag);
+    try std.testing.expectEqual(Token.Tag.string, tokens[2].tag);
+    try std.testing.expectEqualStrings("\"hi\\n\"", tokens[2].lexeme);
+    try std.testing.expectEqual(Token.Tag.identifier, tokens[3].tag);
+    try std.testing.expectEqual(Token.Tag.assign, tokens[4].tag);
+    try std.testing.expectEqual(Token.Tag.number, tokens[5].tag);
+    try std.testing.expectEqualStrings("3.14e2", tokens[5].lexeme);
+    try std.testing.expectEqual(Token.Tag.ne, tokens[6].tag);
+    try std.testing.expectEqual(Token.Tag.number, tokens[7].tag);
+    try std.testing.expectEqual(Token.Tag.eof, tokens[8].tag);
 }
