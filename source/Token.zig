@@ -14,6 +14,7 @@ pub const Tag = enum {
     lparen,
     rparen,
     comma,
+    semicolon,
     comment,
     plus,
     minus,
@@ -22,6 +23,7 @@ pub const Tag = enum {
     caret,
     mod,
     not,
+    tilde,
     gt,
     lt,
     ge,
@@ -49,16 +51,42 @@ pub const Tag = enum {
     println,
     @"return",
     local,
+    call,
+    assert,
     eof,
+
     pub fn isKeyword(self: Tag) bool {
-        return @backingInt(self) >= @backingInt(Tag.@"if") and
-            @backingInt(self) <= @backingInt(Tag.local);
+        return switch (self) {
+            .@"if",
+            .elseif,
+            .then,
+            .@"else",
+            .true,
+            .false,
+            .@"and",
+            .@"or",
+            .@"while",
+            .do,
+            .@"for",
+            .function,
+            .end,
+            .print,
+            .println,
+            .@"return",
+            .local,
+            .call,
+            .assert,
+            => true,
+            else => false,
+        };
     }
+
     pub fn fmt(self: Tag) []const u8 {
         return switch (self) {
             .lparen => "lparen",
             .rparen => "rparen",
             .comma => "comma",
+            .semicolon => "semicolon",
             .comment => "comment",
             .plus => "+",
             .minus => "-",
@@ -67,13 +95,14 @@ pub const Tag = enum {
             .caret => "^",
             .mod => "%",
             .not => "!",
+            .tilde => "~",
             .gt => ">",
             .lt => "<",
-            .ge => ">",
+            .ge => ">=",
             .le => "<=",
             .ne => "!=",
             .eqeq => "==",
-            .assign => "assign",
+            .assign => ":=",
             .identifier => "identifier",
             .string => "string",
             .number => "number",
@@ -94,6 +123,8 @@ pub const Tag = enum {
             .println => "println",
             .@"return" => "return",
             .local => "local",
+            .call => "call",
+            .assert => "assert",
             .eof => "eof",
         };
     }
@@ -117,4 +148,6 @@ pub const keywords = std.StaticStringMap(Tag).initComptime(.{
     .{ "println", .println },
     .{ "return", .@"return" },
     .{ "local", .local },
+    .{ "call", .call },
+    .{ "assert", .assert },
 });

@@ -42,7 +42,9 @@ pub const Statement = union(enum) {
     while_statement: WhileStatement,
     for_statement: ForStatement,
     function_declaration: FunctionDeclaration,
+    function_call: FunctionCallStatement,
     return_statement: ReturnStatement,
+    assert_statement: AssertStatement,
 };
 
 pub const ExpressionStatement = struct {
@@ -92,7 +94,16 @@ pub const FunctionDeclaration = struct {
     body: []const NodeId,
 };
 
+pub const FunctionCallStatement = struct {
+    name: NodeId,
+    arguments: []const NodeId,
+};
+
 pub const ReturnStatement = struct {
+    expression: NodeId,
+};
+
+pub const AssertStatement = struct {
     expression: NodeId,
 };
 
@@ -188,7 +199,7 @@ pub fn addNode(
     location: Location,
     kind: Node.Kind,
 ) !NodeId {
-    const id: NodeId = @fromBackingInt(@intCast(self.nodes.items.len));
+    const id: NodeId = @enumFromInt(@as(u32, @intCast(self.nodes.items.len)));
 
     try self.nodes.append(self.allocator(), .{
         .location = location,
@@ -199,11 +210,11 @@ pub fn addNode(
 }
 
 pub fn get(self: *const Ast, id: NodeId) *const Node {
-    return &self.nodes.items[@backingInt(id)];
+    return &self.nodes.items[@intFromEnum(id)];
 }
 
 pub fn getMut(self: *Ast, id: NodeId) *Node {
-    return &self.nodes.items[@backingInt(id)];
+    return &self.nodes.items[@intFromEnum(id)];
 }
 
 pub fn setRoot(self: *Ast, id: NodeId) void {
