@@ -1,0 +1,19 @@
+
+// global variables
+x := 1
+
+function foo()
+	// local `x` shadows the global value for this scope.
+	local x := 2
+	assert x == 2
+end function
+
+assert x == 1
+
+function bar()
+	// This will modify the global variable `x`
+	x := 3
+	assert x == 3
+end function
+
+assert x == 3
