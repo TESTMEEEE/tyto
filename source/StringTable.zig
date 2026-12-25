@@ -9,12 +9,11 @@ bytes: std.ArrayList(u8) = .empty,
 pub fn init(allocator: std.mem.Allocator) StringTable {
     return .{
         .allocator = allocator,
-        .offsets = .init(allocator),
     };
 }
 
 pub fn deinit(self: *StringTable) void {
-    self.offsets.deinit();
+    self.offsets.deinit(self.allocator);
     self.bytes.deinit(self.allocator);
 }
 
@@ -28,7 +27,7 @@ pub fn getOffset(
     const offset: u32 = @intCast(self.bytes.items.len);
     try self.bytes.appendSlice(self.allocator, str);
     try self.bytes.append(self.allocator, 0);
-    try self.offsets.put(str, offset);
+    try self.offsets.put(self.allocator, str, offset);
     return offset;
 }
 

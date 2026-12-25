@@ -9,3 +9,8 @@ pub const Parser = @import("Parser.zig");
 pub const Env = @import("Scope.zig").Env;
 pub const StringTable = @import("StringTable.zig");
 pub const BytecodeWriter = @import("BytecodeWriter.zig");
+
+const std = @import("std");
+comptime {
+    std.testing.refAllDecls(@This());
+}

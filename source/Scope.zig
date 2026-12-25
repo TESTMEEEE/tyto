@@ -10,12 +10,12 @@ pub const Variable = struct {
     index: u32,
 };
 
-pub fn init(allocator: std.mem.Allocator) Scope {
-    return .{ .variables = .init(allocator) };
+pub fn init() Scope {
+    return .{};
 }
 
-pub fn deinit(self: *Scope) void {
-    self.variables.deinit();
+pub fn deinit(self: *Scope, allocator: std.mem.Allocator) void {
+    self.variables.deinit(allocator);
 }
 
 pub const Env = struct {
@@ -30,16 +30,16 @@ pub const Env = struct {
     }
     pub fn deinit(self: *Env) void {
         for (self.scopes.items) |*scope|
-            scope.deinit();
+            scope.deinit(self.allocator);
         self.scopes.deinit(self.allocator);
     }
     pub fn enterScope(self: *Env) !void {
-        try self.scopes.append(self.allocator, Scope.init(self.allocator));
+        try self.scopes.append(self.allocator, Scope.init());
     }
     pub fn exitScope(self: *Env) void {
         if (self.scopes.items.len <= 1) return;
         var scope = self.scopes.pop().?;
-        scope.deinit();
+        scope.deinit(self.allocator);
     }
     pub fn currentScope(self: *Env) *Scope {
         return &self.scopes.items[self.scopes.items.len - 1];
@@ -59,33 +59,25 @@ pub const Env = struct {
         const scope = self.findScope(name) orelse return null;
         return scope.variables.get(name);
     }
-    pub fn declare(self: *Env, name: []const u8, is_local: bool) error{
-        VariableAlreadyDeclared,
-    }!Variable {
-        const scope = if (is_local) blk: {
-            const current = self.currentScope();
-            if (current.variables.contains(name)) {
-                return error.VariableAlreadyDeclared;
-            }
-            break :blk current;
-        } else {
-            self.findScope(name) orelse self.currentScope();
-        };
-
-        const index = if (scope.variables.get(name)) |existing|
-            existing.index
-        else blk: {
-            const next = self.next_local_index;
+    pub fn declare(self: *Env, name: []const u8, is_local: bool) !Variable {
+        if (is_local) {
+            const scope = self.currentScope();
+            const index = self.next_local_index;
             self.next_local_index += 1;
-            break :blk next;
-        };
+            const info = Variable{ .name = name, .index = index };
+            try scope.variables.put(self.allocator, name, info);
+            return info;
+        }
 
-        const info = Variable{
-            .name = name,
-            .index = index,
-        };
+        const scope = self.findScope(name) orelse self.currentScope();
+        if (scope.variables.get(name)) |existing| {
+            return existing;
+        }
 
-        try scope.variables.put(name, info);
+        const index = self.next_local_index;
+        self.next_local_index += 1;
+        const info = Variable{ .name = name, .index = index };
+        try scope.variables.put(self.allocator, name, info);
         return info;
     }
     pub fn consumeScratchIndex(self: *Env) u32 {

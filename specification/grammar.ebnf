@@ -19,7 +19,7 @@ statements = ( assignment
 	| expression_statement ) ;
 
 function_declaration = "function" identifier "(" parameters ")" 
-	statements
+	statements 
 	"end" ["function"] ;
 parameters = identifier {"," identifier} ;
 assignment = identifier ":=" expression ;
@@ -160,9 +160,3 @@ lowercase_character = "a"
 	| "y"
 	| "z"
 	;
-
-
-
-
-
-

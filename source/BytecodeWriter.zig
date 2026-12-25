@@ -58,7 +58,7 @@ pub fn writeSLEB(self: *BytecodeWriter, value: i32) !void {
     }
 }
 
-pub fn writeF64(self: BytecodeWriter, value: f64) !void {
+pub fn writeF64(self: *BytecodeWriter, value: f64) !void {
     const bits: u64 = @bitCast(value);
     var bytes: [8]u8 = undefined;
     std.mem.writeInt(u64, &bytes, bits, .little);
@@ -174,7 +174,7 @@ pub const @"i32" = struct {
         try w.writeByte(0x47);
     }
     pub fn gt_unsigned(w: *BytecodeWriter) !void {
-        try w.writeByte(0x46);
+        try w.writeByte(0x4b);
     }
     pub fn ge_signed(w: *BytecodeWriter) !void {
         try w.writeByte(0x4e);
@@ -352,7 +352,7 @@ pub const function = struct {
 
 pub const memory = struct {
     pub fn size(w: *BytecodeWriter) !void {
-        try w.writeByte(&.{ 0x3f, 0x00 });
+        try w.writeBytes(&.{ 0x3f, 0x00 });
     }
     pub fn grow(w: *BytecodeWriter) !void {
         try w.writeBytes(&.{ 0x40, 0x00 });

@@ -1,0 +1,11 @@
+
+x := 1 + 2 * 3
+
+if x == 7 then
+	y := x + 1
+elseif x == 10 then
+	y := x + 2
+else
+	y := x + 3
+end if
+
