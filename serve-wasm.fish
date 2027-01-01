@@ -1,2 +1,2 @@
 
-python -m http.server -d zig-out/web 8000
+python -m http.server -d zig-out/web 8001
