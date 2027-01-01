@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tyto REPL</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <h1>Tyto</h1>
+      </div>
+      <div class="status" id="status">Loading compiler…</div>
+    </header>
+
+    <main class="main">
+      <section class="panel editor-panel">
+        <div class="panel-head">
+          <span>Source</span>
+          <div class="actions">
+            <select id="example">
+              <option value="hello">Hello / expressions</option>
+              <option value="functions">Functions</option>
+              <option value="loop">Loop</option>
+              <option value="if">If / else</option>
+              <option value="scoping">Scoping</option>
+            </select>
+            <button id="run" class="primary">Run</button>
+          </div>
+        </div>
+        <textarea id="source" spellcheck="false"></textarea>
+        <div class="hint">Tip: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run. Programs run as a single script (top-level statements become <code>main</code>).</div>
+      </section>
+
+      <section class="panel output-panel">
+        <div class="panel-head">
+          <span>Output</span>
+          <button id="clear" class="ghost">Clear</button>
+        </div>
+        <pre id="output" class="output" aria-live="polite"></pre>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Runtime: boxed values (number/bool/string/nil) in linear memory. <code>print</code>/<code>println</code> provided by the host.</span>
+    </footer>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

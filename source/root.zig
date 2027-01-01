@@ -9,6 +9,7 @@ pub const Parser = @import("Parser.zig");
 pub const Env = @import("Scope.zig").Env;
 pub const StringTable = @import("StringTable.zig");
 pub const BytecodeWriter = @import("BytecodeWriter.zig");
+pub const Compiler = @import("Compiler.zig");
 
 const std = @import("std");
 comptime {
