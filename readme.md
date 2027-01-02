@@ -18,8 +18,6 @@ Single specification document for the language as it stands currently.
 - `/specification/grammar.ebnf`
 EBNF grammar showing the current grammar accepted by the language.
 
-- `/specification/wasm.md`
-Some notes I took on WASM during the building process.
 [WASM specification](https://webassembly.github.io/spec/core/)
 
 
