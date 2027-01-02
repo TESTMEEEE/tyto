@@ -1,6 +1,13 @@
 
 function add(a, b)
-	return a + b
+  return a + b
 end function
 
+function greet(name)
+  println "hi, " + name
+  return 0
+end function
+
+println call add(20, 22)
+call greet("browser")
 

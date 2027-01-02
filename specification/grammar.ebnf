@@ -50,7 +50,7 @@ cmp = add {(">"|">="|"<"|"<=") add};
 add = mul {("+"|"-") mul};
 mul = mod {("*"|"/") mod};
 mod = unary {"%" unary};
-unary = {("~" | "-" | "+")} exponent;
+unary = {("~" | "-" | "+" | "!")} exponent;
 exponent = primary {"^" exponent};
 primary =
 	literal
